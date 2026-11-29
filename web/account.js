@@ -49,6 +49,9 @@
     var u = params.get("return") ? new URL(params.get("return"), location.origin) : null;
     if (u && u.origin === location.origin) back = u.pathname + u.search + u.hash;
   } catch (e) { back = null; }
+  // "/x/..//host" resolves to the path "//host", which a link would open as
+  // another site.
+  if (back && /^\/[\/\\]/.test(back)) back = null;
   if (back) {
     $("cn-return").href = back;
     $("cn-return").textContent = "Back to " + C.siteName;
@@ -58,7 +61,7 @@
 
   // --- help when notifications can't be turned on with one tap ---
   function blockedHelp() {
-    var again = "Then tap Turn on notifications again.";
+    var again = "Then " + (device() === "computer" ? "click" : "tap") + " Turn on notifications again.";
     var p = N.platform, host = location.host;
     if (p.ios) return [steps(["Open Settings, then Notifications, then " + C.siteName + ", and switch Allow Notifications on.", "Close " + C.siteName + " and open it again. " + again])];
     if (p.android && p.browser === "samsung") return [steps(["Menu (three lines), then Settings, then Sites and downloads, then Notifications.", "Find " + host + " and switch it on.", again])];
@@ -108,7 +111,7 @@
     if (!email) return status("Enter your email address.", true);
     busy(btn, true);
     status("");
-    N.signin(email, $("cn-name").value.trim()).then(function (r) {
+    N.signin(email, $("cn-name").value.trim(), back).then(function (r) {
       pending = { id: r.id, email: r.email };
       $("cn-sent-to").textContent = "We sent a link and a code to " + r.email + ". Tap the link, or type the code here. Both work for 15 minutes.";
       show("cn-signed-out", false);
@@ -272,6 +275,7 @@
       var on = N.pushOn() && a.devices.some(function (d) { return d.id === N.deviceId(); });
       var ps = $("cn-push-state"), t = $("cn-push-toggle");
       ps.textContent = on ? "On. You get notifications on this " + device() + "." : s === "ready" ? "Off on this " + device() + "." : "";
+      ps.hidden = !ps.textContent; // no empty gap above the button
       t.textContent = on ? "Turn off on this " + device() : "Turn on notifications";
       show("cn-push-toggle", on || s === "ready" || s === "denied");
       fill($("cn-push-help"), on ? [] : helpFor(s));
@@ -299,7 +303,12 @@
           me = r;
           status("Notifications are on. A first one is on its way.");
         });
-    go.then(render, fail).then(function () { busy(btn, false); });
+    go.then(render, function (e) {
+      // The steps for a blocked site no longer apply once the browser itself
+      // could not sign up: show only what went wrong.
+      if (e && e.code === "push-unavailable") fill($("cn-push-help"), []);
+      fail(e);
+    }).then(function () { busy(btn, false); });
   });
 
   $("cn-test").addEventListener("click", function (e) {
@@ -331,7 +340,7 @@
     busy(btn, true);
     // No email yet: a plain sign-in, and this device-only account takes the
     // address. With one: a change, confirmed by the new address.
-    var ask = me.emailVerified ? N.changeEmail(email) : N.signin(email, me.name);
+    var ask = me.emailVerified ? N.changeEmail(email, back) : N.signin(email, me.name, back);
     ask.then(function (r) {
       emailPending = { id: r.id, email: r.email, change: me.emailVerified };
       $("cn-email-sent").textContent = "We sent a link and a code to " + r.email + ". Type the code here, or open the link in this browser.";

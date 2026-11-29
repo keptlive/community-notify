@@ -27,7 +27,7 @@ the same names from its JSON config file (see
 ## Email
 
 ```js
-mail: { mailgun: { apiKey, domain, from, host } }
+mail: { mailgun: { apiKey, domain, from, host, testMode } }
 ```
 
 - `apiKey`: the Mailgun sending key. Keep it in the environment
@@ -37,6 +37,11 @@ mail: { mailgun: { apiKey, domain, from, host } }
   Default: `<siteName> <notify@<domain>>`.
 - `host`: `api.eu.mailgun.net` for Mailgun's EU region. Default
   `api.mailgun.net`.
+- `testMode`: `true` to try your key and domain without sending anything
+  (`MAILGUN_TEST_MODE=1` for the standalone server, wherever the key is
+  set). Mailgun checks each
+  message and answers as usual, but delivers nothing. Turn it off before
+  you open the site: sign-in emails will not arrive while it is on.
 
 Or your own sender:
 
@@ -76,6 +81,31 @@ message, and members can still use notifications on a device.
 
 The VAPID key is made on the first start in `dir/vapid.json`. Keep it
 forever; see [deployment.md](deployment.md#the-push-key-keep-it-forever).
+
+### New devices
+
+A push service can take some seconds to know a subscription it has just
+made. Tried with a real Chrome, Google's push service answered `410 Gone`
+for up to 15 seconds after the browser subscribed, then worked normally. It
+also lost a message it had accepted in the very first instant. So:
+
+- The first notification ("Notifications are on") is sent 2 seconds after
+  a device is added, not at once, and is tried again after 15 seconds, 1
+  minute and 2 minutes 10 seconds if the push service refuses it.
+- For 2 minutes after a device is added, `404` or `410` from its push
+  service does not remove it. After that, it does, as the standard says.
+  The last try of the first notification comes after those 2 minutes, so
+  a subscription that never worked is removed then.
+
+Both can be changed, in milliseconds since the device was added (at most
+a day). There is rarely a reason to:
+
+```js
+push: { welcomeAfter: [2000, 15000, 60000], newDeviceGrace: 120000 }
+```
+
+If no try in `welcomeAfter` comes after `newDeviceGrace`, one is added 10
+seconds after it.
 
 ## Sign-ups
 

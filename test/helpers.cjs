@@ -32,6 +32,9 @@ async function startNotify(t, options = {}) {
     ],
     mail: { mailgun: { apiKey: "test-not-a-key", domain: "mail.example.org" } },
     outbox: { mail: mailOut, push: pushOut, pushRespond: (endpoint) => responses.get(endpoint) || 201 },
+    // The first notification at once, and "gone" believed at once: the real
+    // waits (seconds) are tried in devices.test.cjs with short ones.
+    push: { welcomeAfter: [0], newDeviceGrace: 0 },
     log: quiet,
     ...options,
   });

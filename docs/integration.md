@@ -65,9 +65,9 @@ your API as `Authorization: Bearer <id>`. On the server, look it up with
 | `token()` | The stored account id, or `null`. |
 | `account()` | Resolves the account (or `null` when signed out; a stale id is cleared). |
 | `api(route, body?, method?)` | Calls `/public/notify/api/<route>` with the account. Rejects with an `Error` whose `.message` is the server's sentence and `.status` the HTTP status. |
-| `signin(email, name)`, `complete({ id, code })` | Email sign-in from your own form. If this browser had notifications on for the account it was signed in to before, `complete` hands that device to the new account. |
+| `signin(email, name, back?)`, `complete({ id, code })` | Email sign-in from your own form. If this browser had notifications on for the account it was signed in to before, `complete` hands that device to the new account. `back` is optional: a path on your site, like `/calendar`, that the emailed link carries so the account page can offer the way back. `changeEmail(email, back?)` asks to change the signed-in account's address. |
 | `pushState()` | `"ready"`, `"denied"`, `"ios"` (iPhone not opened from the Home Screen), `"inapp"` or `"none"`. |
-| `enablePush({ topics })` | Turns on notifications here. Call it straight from a tap. Without an account it makes a device-only one. If the browser's subscription belongs to an account with an email (someone signed out here), it starts this browser over with a new subscription. |
+| `enablePush({ topics })` | Turns on notifications here. Call it straight from a tap. Without an account it makes a device-only one. If the browser's subscription belongs to an account with an email (someone signed out here), it starts this browser over with a new subscription. Resolves the account, or `{ denied: true }` (blocked) or `{ dismissed: true }` (the question was closed). Rejects with an `Error` whose `.code` is `"push-unavailable"` when the browser could not reach its own notification service; its `.message` is a sentence you can show. |
 | `disablePush()`, `pushOn()`, `refreshPush()` | Turn off; is it on; quietly re-send the subscription (call on page load). |
 | `signOut()` | Turns this device off and forgets the account. |
 | `accountUrl()` | A link to the account page that comes back to this page. |

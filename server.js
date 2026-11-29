@@ -15,6 +15,7 @@
 //   NOTIFY_DIR                private data folder
 //   NOTIFY_BASE_URL           public origin, like https://notify.example.org
 //   MAILGUN_API_KEY, MAILGUN_DOMAIN, MAIL_FROM, MAILGUN_HOST
+//   MAILGUN_TEST_MODE=1       Mailgun checks each message but delivers nothing
 //   NOTIFY_ADMINS             admin addresses, comma-separated
 //   NOTIFY_TRUST_PROXY=1      take the visitor's address from X-Forwarded-For
 const http = require("node:http");
@@ -50,9 +51,12 @@ function loadConfig(argv = process.argv.slice(2), env = process.env) {
         domain: env.MAILGUN_DOMAIN || o.mail?.mailgun?.domain,
         from: env.MAIL_FROM || o.mail?.mailgun?.from,
         host: env.MAILGUN_HOST || o.mail?.mailgun?.host,
+        testMode: o.mail?.mailgun?.testMode === true,
       },
     };
   }
+  // Whichever place the key came from, the file or the environment.
+  if (env.MAILGUN_TEST_MODE === "1" && o.mail?.mailgun) o.mail = { ...o.mail, mailgun: { ...o.mail.mailgun, testMode: true } };
   if (dev) {
     o.development = true;
     if (!o.mail) o.mail = { console: true };
@@ -70,6 +74,11 @@ function createServer(options) {
       const p = (req.url || "/").split("?")[0];
       if (p === "/" && (req.method === "GET" || req.method === "HEAD")) {
         res.writeHead(302, { Location: members.prefix });
+        return res.end();
+      }
+      // Browsers ask for this on their own; no icon is not an error.
+      if (p === "/favicon.ico") {
+        res.writeHead(204, { "Cache-Control": "max-age=86400" });
         return res.end();
       }
       if (p === "/healthz") {

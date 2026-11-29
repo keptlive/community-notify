@@ -332,3 +332,43 @@ test("profile, preference and topic choices", async (t) => {
   assert.equal(hub.members.getAccount(id), null);
   assert.equal(hub.members.findAccountByEmail("ned@example.org"), null);
 });
+
+test("the emailed link carries the way back to the page the member came from", async (t) => {
+  const hub = await startNotify(t);
+  const linkOf = async (body) => {
+    const before = hub.mails().length;
+    const r = await hub.post("api/signin", body);
+    assert.equal(r.status, 200, r.text);
+    return /https?:\/\/\S+/.exec(hub.mails()[before].text)[0];
+  };
+  const page = hub.base + hub.members.prefix;
+
+  const link = await linkOf({ email: "ada@example.org", name: "Ada", return: "/calendar?day=2#list" });
+  assert.ok(link.startsWith(page + "?return=%2Fcalendar%3Fday%3D2%23list#signin="), link.replace(/=[\w-]{20,}$/, "=..."));
+  // The token stays in the fragment, after the query, where no server sees it.
+  assert.equal(new URL(link).searchParams.get("return"), "/calendar?day=2#list");
+  assert.match(new URL(link).hash, /^#signin=[A-Za-z0-9_-]{32}$/);
+  // The HTML button has the same link.
+  assert.ok(hub.mails().at(-1).html.includes("?return=%2Fcalendar%3Fday%3D2%23list#signin="));
+
+  // Without one, and with anything that is not a plain path on this site,
+  // the link is the bare account page.
+  // (A browser resolves "/x/..//host" to the path "//host": another site.)
+  const elsewhere = ["/x/..//evil.example/", "/x/%2e%2e//evil.example/login", "/.//evil.example", "/%2E//evil.example", "/x/../..//evil.example"];
+  for (const bad of [undefined, "", "//evil.example/x", "/\\evil.example", "https://evil.example/", "calendar", "/a b", "/a\tb", 7, { a: 1 }, "/" + "a".repeat(300), ...elsewhere]) {
+    const plain = await linkOf({ email: `p${Math.random().toString(36).slice(2)}@example.org`, return: bad });
+    assert.ok(plain.startsWith(page + "#signin="), JSON.stringify(bad) + " -> " + plain.replace(/=[\w-]{20,}$/, "=..."));
+  }
+
+  // What goes into the link is the path a browser would open, and every
+  // character a mail app might end a link at is encoded.
+  const tidy = await linkOf({ email: "tidy@example.org", return: "/a/../calendar/(1)'x!*" });
+  assert.ok(tidy.startsWith(page + "?return=%2Fcalendar%2F%281%29%27x%21%2A#signin="), tidy.replace(/=[\w-]{20,}$/, "=..."));
+
+  // A change of address carries it too.
+  const ada = await hub.signup("ada2@example.org", "Ada");
+  const before = hub.mails().length;
+  const r = await hub.post("api/signin", { email: "new@example.org", change: true, return: "/calendar" }, { token: ada });
+  assert.equal(r.status, 200, r.text);
+  assert.ok(hub.mails()[before].text.includes(page + "?return=%2Fcalendar#confirm="));
+});

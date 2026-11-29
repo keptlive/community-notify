@@ -124,6 +124,14 @@ test("the standalone server reads its config and the environment", () => {
     assert.deepEqual(c.options.admins, ["a@example.org", "b@example.org"]);
     assert.equal(c.options.mail.mailgun.domain, "mail.example.org");
     assert.equal(c.options.port, undefined);
+    // Test mode from the environment works wherever the key is set.
+    const keyed = path.join(path.dirname(file), "keyed.json");
+    fs.writeFileSync(keyed, JSON.stringify({ dir: "/tmp/x", baseUrl: "https://www.example.org", mail: { mailgun: { apiKey: "test-only", domain: "mail.example.org" } } }));
+    assert.equal(loadConfig(["--config", keyed], {}).options.mail.mailgun.testMode, undefined);
+    assert.equal(loadConfig(["--config", keyed], { MAILGUN_TEST_MODE: "1" }).options.mail.mailgun.testMode, true);
+    assert.equal(loadConfig(["--config", keyed], { MAILGUN_TEST_MODE: "1" }).options.mail.mailgun.apiKey, "test-only");
+    assert.equal(loadConfig(["--config", file], { MAILGUN_API_KEY: "test-only", MAILGUN_DOMAIN: "mail.example.org", MAILGUN_TEST_MODE: "1" }).options.mail.mailgun.testMode, true);
+    assert.equal(loadConfig(["--config", file], { MAILGUN_API_KEY: "test-only", MAILGUN_DOMAIN: "mail.example.org" }).options.mail.mailgun.testMode, false);
     const dev = loadConfig(["--dev"], {});
     assert.equal(dev.options.development, true);
     assert.deepEqual(dev.options.mail, { console: true });
@@ -133,4 +141,21 @@ test("the standalone server reads its config and the environment", () => {
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("the standalone server answers a browser's icon request without an error", async (t) => {
+  const { createServer } = require("../server");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cn-standalone-"));
+  const { server, members } = createServer({ dir, baseUrl: "http://127.0.0.1:1", siteName: "Riverton", log: { log() {}, error() {} } });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  t.after(() => {
+    members.stop();
+    server.closeAllConnections?.();
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  assert.equal((await fetch(base + "/favicon.ico")).status, 204);
+  assert.equal((await fetch(base + "/healthz")).status, 200);
+  assert.equal((await fetch(base + "/nothing-here")).status, 404);
 });

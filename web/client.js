@@ -88,8 +88,18 @@
   }
 
   // --- email sign-in ---
-  function signin(email, name) { return api("signin", { email: email, name: name || "" }); }
-  function changeEmail(email) { return api("signin", { email: email, change: true }); }
+  // back: a path on this site (like "/calendar") for the emailed link to
+  // carry, so the account page can offer the way back. Optional.
+  function signin(email, name, back) {
+    var body = { email: email, name: name || "" };
+    if (back) body.return = back;
+    return api("signin", body);
+  }
+  function changeEmail(email, back) {
+    var body = { email: email, change: true };
+    if (back) body.return = back;
+    return api("signin", body);
+  }
   function complete(proof) {
     var before = token(), f = read(PUSH_KEY);
     var hadPush = !!(before && f && f.accountId === before);
@@ -132,17 +142,17 @@
   //   "ios"     iPhone or iPad not opened from the Home Screen (or too old)
   //   "inapp"   iPhone or iPad inside another app's browser
   //   "none"    no notifications here, or the site has push turned off
-  var checked = null;
+  var worker = null;
   function pushState() {
-    if (checked) return checked;
-    if (!C.push || !C.publicKey) checked = Promise.resolve("none");
-    else if (!platform.capable) checked = Promise.resolve(platform.ios ? (platform.inApp ? "inapp" : "ios") : "none");
-    else checked = navigator.serviceWorker.register(C.serviceWorker.url, { scope: C.serviceWorker.scope }).then(function () {
-      return Notification.permission === "denied" ? "denied" : "ready";
-    }, function () { return "none"; });
-    return checked;
+    if (!C.push || !C.publicKey) return Promise.resolve("none");
+    if (!platform.capable) return Promise.resolve(platform.ios ? (platform.inApp ? "inapp" : "ios") : "none");
+    // The worker is registered once. The permission is read every time, so
+    // a member who unblocks the site sees it without a reload.
+    if (!worker) worker = navigator.serviceWorker.register(C.serviceWorker.url, { scope: C.serviceWorker.scope }).then(function () { return true; }, function () { return false; });
+    return worker.then(function (ok) { return !ok ? "none" : Notification.permission === "denied" ? "denied" : "ready"; });
   }
 
+  var BLOCKED = {}; // subscribe() was refused although the permission reads "granted"
   function keyBytes(b64u) {
     var b64 = b64u.replace(/-/g, "+").replace(/_/g, "/");
     while (b64.length % 4) b64 += "=";
@@ -184,8 +194,25 @@
         }
         return sub;
       }).then(function (sub) {
-        return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes });
-      }).then(function (sub) { return { subscription: sub.toJSON() }; });
+        return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes }).catch(function (e) {
+          // Blocked after all (a device or company setting the permission
+          // question does not show): the same as "denied".
+          if (e && e.name === "NotAllowedError") return BLOCKED;
+          // Permission was given, but the browser could not sign up with
+          // its own notification service: Brave on a computer with that
+          // service switched off, a phone without Google services, a
+          // network that blocks it. The browser's own words ("Registration
+          // failed - push service not available") help nobody, so say what
+          // happened and what to do.
+          var err = new Error("Notifications could not be turned on: this browser could not reach its notification service. " +
+            (navigator.brave && !platform.android && !platform.ios ? "In Brave, open Settings, then Privacy and security, switch on \"Use Google services for push messaging\", and try again."
+              : "Check your connection and try again, or use another browser.") +
+            (C.email ? " Email works in the meantime." : ""));
+          err.code = "push-unavailable";
+          err.detail = e && e.message ? String(e.message) : "";
+          throw err;
+        });
+      }).then(function (sub) { return sub === BLOCKED ? { denied: true } : { subscription: sub.toJSON() }; });
     });
   }
 

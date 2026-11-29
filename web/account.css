@@ -83,6 +83,7 @@ a { color: var(--cn-accent); }
 .cn-link { color: var(--cn-accent); }
 .cn-muted { color: var(--cn-muted); font-weight: 400; }
 .cn-or { margin: 18px 0 0; color: var(--cn-muted); }
+form + p { margin-top: 16px; }
 .cn-status { padding: 10px 12px; border-radius: 8px; background: var(--cn-note); }
 .cn-error { background: var(--cn-error-bg); color: var(--cn-error); }
 .cn-note { padding: 10px 12px; border-radius: 8px; background: var(--cn-note); }

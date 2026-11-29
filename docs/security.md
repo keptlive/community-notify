@@ -100,7 +100,14 @@ The pending sign-in table is capped at 10,000 entries. Request bodies are
 capped (16 KB for most routes, 64 KB for the server API's send).
 
 **What cleans itself up.** A device whose push service answers 404 or 410
-is removed at once. One that keeps failing otherwise (10 failures in a row
+is removed at once, except in the first 2 minutes after it was added: a
+push service can take some seconds to know a new subscription and says
+"gone" until it does (see
+[configuration.md](configuration.md#new-devices)). A new subscription that
+never works is removed, with the empty account made for it, by the last
+try of the first notification, a little over 2 minutes after it was added.
+If the server restarts inside those 2 minutes that try is lost, and the
+device stays until the next message to it. One that keeps failing otherwise (10 failures in a row
 over at least 3 days) is removed too. A device-only account left with no
 device and no host data is deleted after a day. The state file is written
 at most once a second, however many requests arrive.
@@ -125,7 +132,10 @@ at most once a second, however many requests arrive.
   site, with no spaces, control characters or backslashes (URL parsers drop
   tabs and read `\` as `/`, which could point a "path" at another site).
   `javascript:` and `data:` links are refused. The `?return=` link on the
-  account page is parsed the same way and must stay on the site.
+  account page must be a plain path on the site: it is read the way a
+  browser reads it, so `/x/..//other.example` (which a browser opens as
+  another site) is refused, by the page and by the server before it goes
+  into an email.
 - **Cross-site requests.** Every POST body must be JSON with
   `Content-Type: application/json`, which an HTML form on another site
   cannot send. A browser request whose `Origin` is another site is refused.

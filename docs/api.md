@@ -76,10 +76,18 @@ Sends a sign-in email: a link and a 6-digit code. An address with no
 account yet gets one when the link or code is used.
 
 ```json
-{ "email": "ada@example.org", "name": "Ada" }
+{ "email": "ada@example.org", "name": "Ada", "return": "/calendar" }
 ```
 
 `name` is used only when a new account is made.
+
+`return` is optional: a path on the same site (it starts with one `/`),
+the page the member came from. The emailed link carries it as `?return=`,
+so the account page offers "Back to ..." after the link is opened in a new
+tab or on another device. It is read the way a browser reads it (`/a/../b`
+becomes `/b`); anything that is not then a plain path on the site, such as
+`//other.example` or `/x/..//other.example`, is left out. The account page
+sends its own `?return=` here.
 
 Send the browser's current account as `Authorization` too, if it has one.
 When that is a device-only account (no verified email), it is noted with

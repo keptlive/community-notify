@@ -105,11 +105,28 @@ function createNotify(options = {}) {
     icon,
   });
 
+  // A push service can take some seconds to know a subscription it has just
+  // made: for that long its "gone" answer is not believed, and the first
+  // notification is tried more than once (docs/configuration.md, "New
+  // devices"). Times in milliseconds since the device was added.
+  const pushOptions = options.push && typeof options.push === "object" ? options.push : {};
+  const DAY_MS = 24 * 60 * 60e3; // no wait here is longer (and a timer cannot hold much more)
+  const newDeviceGrace = Number.isFinite(pushOptions.newDeviceGrace) ? Math.min(DAY_MS, Math.max(0, pushOptions.newDeviceGrace)) : 2 * 60e3;
+  const welcomeGiven = Array.isArray(pushOptions.welcomeAfter)
+    ? pushOptions.welcomeAfter.filter((n) => Number.isFinite(n) && n >= 0).map((n) => Math.min(DAY_MS, n)).slice(0, 8)
+    : [];
+  const welcomeAfter = welcomeGiven.length ? welcomeGiven : [2000, 15000, 60000];
+  // The last try must come after the grace: only then is "gone" believed,
+  // and a subscription that never worked removed with its empty account.
+  if (Math.max(...welcomeAfter) < newDeviceGrace) welcomeAfter.push(newDeviceGrace + Math.min(10000, newDeviceGrace));
+
   const ctx = {
     log,
     options,
     store,
     push,
+    newDeviceGrace,
+    welcomeAfter,
     mailer,
     siteName,
     baseUrl,
@@ -294,6 +311,7 @@ function createNotify(options = {}) {
   let timer = null,
     sweeper = null;
   function start() {
+    accounts.start();
     if (timer) return;
     const tick = () =>
       delivery.tick().catch((e) => log.error("community-notify: scheduled sends failed:", e));
@@ -313,6 +331,7 @@ function createNotify(options = {}) {
     clearInterval(timer);
     clearInterval(sweeper);
     timer = sweeper = null;
+    accounts.stop();
     try {
       if (typeof store.flush === "function") {
         store.save();
