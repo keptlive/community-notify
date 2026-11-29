@@ -1,0 +1,36 @@
+{
+  "name": "community-notify",
+  "version": "1.0.0",
+  "description": "Member accounts and notifications (email and Web Push) for small community websites. Zero runtime dependencies.",
+  "license": "MIT",
+  "type": "commonjs",
+  "main": "index.js",
+  "bin": {
+    "community-notify": "bin/community-notify.js"
+  },
+  "files": [
+    "index.js",
+    "server.js",
+    "lib/",
+    "web/",
+    "bin/",
+    "docs/",
+    "examples/"
+  ],
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js --dev",
+    "test": "node --test test/*.test.cjs"
+  },
+  "keywords": [
+    "web-push",
+    "notifications",
+    "passwordless",
+    "magic-link",
+    "community",
+    "vapid"
+  ],
+  "engines": {
+    "node": ">=22"
+  }
+}

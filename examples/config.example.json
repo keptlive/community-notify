@@ -1,0 +1,25 @@
+{
+  "dir": "/var/lib/community-notify",
+  "baseUrl": "https://notify.example.org",
+  "siteName": "Riverton Community",
+  "admins": ["clerk@example.org"],
+  "prefix": "/public/notify/",
+  "storageKey": "riverton-account",
+  "port": 4880,
+  "host": "127.0.0.1",
+  "trustProxy": true,
+  "topics": [
+    { "id": "breaking", "name": "Breaking news", "description": "Road closures, storms and other urgent news" },
+    { "id": "agendas", "name": "Meeting agendas", "description": "When a board or council agenda is posted" },
+    { "id": "announcements", "name": "Site announcements", "default": true }
+  ],
+  "embedOrigins": ["https://news.example.org"],
+  "icon": "/icon-192.png",
+  "mail": {
+    "mailgun": {
+      "apiKey": "set MAILGUN_API_KEY in the environment instead",
+      "domain": "mail.example.org",
+      "from": "Riverton Community <notify@mail.example.org>"
+    }
+  }
+}

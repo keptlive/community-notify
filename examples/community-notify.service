@@ -1,0 +1,32 @@
+# systemd unit for the standalone server. Copy to
+# /etc/systemd/system/community-notify.service, adjust the paths, then:
+#   systemctl daemon-reload && systemctl enable --now community-notify
+#
+# Secrets (the Mailgun key) go in the EnvironmentFile, mode 0600, never in
+# the config file in git.
+[Unit]
+Description=community-notify (member accounts and notifications)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=notify
+Group=notify
+WorkingDirectory=/opt/community-notify
+ExecStart=/usr/bin/node /opt/community-notify/server.js --config /etc/community-notify/config.json
+EnvironmentFile=-/etc/community-notify/env
+Restart=on-failure
+RestartSec=3
+# The data folder holds the VAPID key and every account: only this user.
+StateDirectory=community-notify
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/community-notify
+
+[Install]
+WantedBy=multi-user.target
