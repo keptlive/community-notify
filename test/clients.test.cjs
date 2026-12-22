@@ -72,9 +72,39 @@ test("forum import: ids kept, verified emails only, topics mapped", () => {
   assert.equal(rita.devices.length, 1);
   assert.deepEqual(rita.topics.sort(), ["forum-2abc", "forum-9xyz", "forum-all"]);
   assert.equal(rita.data.forum.xid, "web:00000000-0000-4000-8000-000000000001");
-  assert.equal(map.has("BBBBBBBBBBBBBBBBBBBBBB"), false, "nothing left to reach Sol by: skipped");
+  const sol = map.get("BBBBBBBBBBBBBBBBBBBBBB");
+  assert.equal(sol.email, null, "an address nobody confirmed is not used");
+  assert.equal(sol.data.forum.unverifiedEmail, "sol@example.org", "but the hub still has it");
+  assert.equal(sol.data.forum.whatsapp, "15550000000");
   assert.equal(map.get("CCCCCCCCCCCCCCCCCCCCCC").email, null, "the older account keeps a shared address");
-  assert.deepEqual(report, { accounts: 2, withEmail: 1, devices: 1, devicesDropped: 1, unverifiedEmailsDropped: 1, whatsappDropped: 1, duplicateEmails: 1, skipped: 2 });
+  assert.deepEqual(report, {
+    accounts: 3, withEmail: 1, devices: 1, devicesDropped: 1, removedDevices: 0, follows: 3, followsDropped: 0, allTopics: 1,
+    closedFollows: 1, unverifiedEmails: 1, whatsapp: 1, duplicateEmails: 1, badIds: 1, skipped: 0, problems: 3,
+  });
+});
+
+test("forum import: nothing a hub kept is lost, and old single-channel accounts are read", () => {
+  const { accounts, report } = fromForumState(
+    {
+      webAccounts: {
+        DDDDDDDDDDDDDDDDDDDDDD: { name: "", email: null, subs: [], devices: [], removedDevices: ["dev1"], verified: true, xidHistory: [null, "email:x"], somethingNew: { a: 1 } },
+        EEEEEEEEEEEEEEEEEEEEEE: { name: "Old", channel: "email", contact: "Old@example.org", subs: ["2abc", "2abc"] },
+        FFFFFFFFFFFFFFFFFFFFFF: { name: "Phone", channel: "whatsapp", contact: "15550000001", subs: [] },
+        GGGGGGGGGGGGGGGGGGGGGG: { name: "Empty", email: null, subs: [] },
+      },
+    },
+    { now: 5, keepEmpty: true },
+  );
+  const map = new Map(accounts);
+  assert.equal(report.problems, 0);
+  assert.equal(report.accounts, 4);
+  const d = map.get("DDDDDDDDDDDDDDDDDDDDDD");
+  assert.deepEqual(d.removedDevices, ["dev1"], "a removed device stays removed");
+  assert.deepEqual(d.data.forum, { verified: true, xidHistory: [null, "email:x"], somethingNew: { a: 1 } });
+  assert.equal(d.created, 5);
+  assert.equal(map.get("EEEEEEEEEEEEEEEEEEEEEE").email, "old@example.org");
+  assert.deepEqual(map.get("EEEEEEEEEEEEEEEEEEEEEE").topics, ["forum-2abc"]);
+  assert.equal(map.get("FFFFFFFFFFFFFFFFFFFFFF").data.forum.whatsapp, "15550000001");
 });
 
 test("the command line imports a hub into an empty folder, with its push key", async (t) => {
@@ -88,7 +118,7 @@ test("the command line imports a hub into an empty folder, with its push key", a
   const cli = path.join(ROOT, "bin/community-notify.js");
   const dry = await run(process.execPath, [cli, "import-forum", stateFile, "--dir", dir, "--dry-run"]);
   assert.equal(dry.code, 0, dry.stderr);
-  assert.equal(JSON.parse(dry.stdout).accounts, 2);
+  assert.equal(JSON.parse(dry.stdout).accounts, 3);
   assert.equal(fs.existsSync(dir), false, "a dry run writes nothing");
   const r = await run(process.execPath, [cli, "import-forum", stateFile, "--dir", dir, "--vapid", vapidFile]);
   assert.equal(r.code, 0, r.stderr);

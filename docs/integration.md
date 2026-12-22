@@ -165,7 +165,8 @@ A Community Forum hub has accounts, sign-in, push and email built in. This
 module is those parts, generalized. A hub can hand them over and keep its
 own topic, voting and WhatsApp code.
 
-The steps, for whoever maintains a hub:
+Community Forum does this itself: set `FORUM_MEMBERS` to this module (see its
+docs/members.md). The steps below are for any other hub:
 
 1. **Stop the hub** and back up its state file and its `vapid.json`.
 2. **Import the members** into an empty data folder, with the hub's push
@@ -179,12 +180,16 @@ The steps, for whoever maintains a hub:
    ```
 
    It prints a report. What moves: account ids (unchanged, so every browser
-   stays signed in), names, **verified** emails, valid push devices, topic
-   follows (as topics `forum-<conversation id>`, and `forum-all` for "every
-   topic"), and the voting identity and closed follows in
-   `getData(id, "forum")`. What does not: WhatsApp numbers, unverified
-   addresses, pending sign-ups, and accounts with no way to reach them and
-   nothing to keep.
+   stays signed in), names, **verified** emails, valid push devices, the
+   list of devices an admin removed, and topic follows (as topics
+   `forum-<conversation id>`, and `forum-all` for "every topic"). Everything
+   else on the account (the voting identity, closed follows, a WhatsApp
+   number, an address never confirmed) is kept in `getData(id, "forum")` for
+   the hub. What does not: pending sign-ups, and accounts with no way to
+   reach them and nothing to keep. `problems` in the report counts what
+   could not be carried over (bad ids or devices, one address on two
+   accounts); look into anything above 0 before you import.
+
 3. **Make the module** in the hub, with the hub's existing browser storage
    key and service worker:
 
